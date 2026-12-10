@@ -15,16 +15,49 @@ workflows:
           brew install arm-none-eabi-binutils
           which arm-none-eabi-as
 
-      - name: Initialize SDL2 submodule and pin to compatible version
+      - name: Init submodules and fetch SDL2 tags
         script: |
+          set -e
+
           # Inicializa el submódulo
           git submodule update --init --recursive
 
-          # Fija SDL2 a la versión release-2.28.5 (compatible con el parche)
-          git -C android/SDL2 checkout release-2.28.5
+          # CRÍTICO: los submódulos NO traen tags por defecto.
+          # Sin esto, 'release-2.28.5' no existe y el checkout falla.
+          git -C android/SDL2 fetch --tags --all origin
 
-          # Ahora aplica el parche de ciclo de vida de Android
-          git -C android/SDL2 apply ../patches/sdl2-android-lifecycle.patch
+          # Diagnóstico: ver qué tags/branches hay disponibles en el log
+          echo "== Tags disponibles =="
+          git -C android/SDL2 tag -l 'release-2.28*' || true
+          echo "== Remotes =="
+          git -C android/SDL2 remote -v
+
+      - name: Checkout SDL2 release-2.28.5
+        script: |
+          set -e
+
+          # -f fuerza el checkout aunque haya cambios locales
+          git -C android/SDL2 checkout -f release-2.28.5
+
+          # Verifica en el log que ahora estás en el commit correcto
+          echo "== HEAD actual de SDL2 =="
+          git -C android/SDL2 log -1 --oneline
+          git -C android/SDL2 describe --tags --always
+
+      - name: Apply Android lifecycle patch
+        script: |
+          set -e
+
+          # Ruta absoluta para evitar problemas con rutas relativas
+          PATCH_FILE="$(pwd)/patches/sdl2-android-lifecycle.patch"
+          echo "Patch: $PATCH_FILE"
+          ls -la "$PATCH_FILE"
+
+          # Chequeo previo: muestra si el patch puede aplicarse sin escribir
+          git -C android/SDL2 apply --check --verbose "$PATCH_FILE" || true
+
+          # Aplicación real con tolerancia a conflictos
+          git -C android/SDL2 apply --3way --ignore-whitespace --verbose "$PATCH_FILE"
 
       - name: Configure Android SDK path
         script: |
