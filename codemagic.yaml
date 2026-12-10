@@ -73,33 +73,37 @@ workflows:
           ls -la tools/gbagfx/gbagfx 2>/dev/null || true
           ls -la tools/scaninc/scaninc 2>/dev/null || true
 
-      - name: Generate pokeemerald headers and map data
+      - name: Install ARM GCC and build all assets (make modern)
         script: |
           set -e
-          if make -n generated >/dev/null 2>&1; then
-            make -j"$(sysctl -n hw.ncpu)" generated
-          else
-            make -j"$(sysctl -n hw.ncpu)" \
-              include/constants/map_groups.h \
-              include/constants/map_event_ids.h \
-              data/maps/PetalburgCity/events.inc \
-              data/maps/PetalburgCity/header.inc
-          fi
-          echo "== Verificando =="
-          ls -la include/constants/map_event_ids.h
-          ls data/maps/PetalburgCity/
+          brew install --cask gcc-arm-embedded
 
-      - name: Generate graphics, sound and other assets
+          # Localiza el compilador ARM instalado por el cask y lo pone en PATH
+          GCC="$(find /Applications /opt/homebrew /usr/local -name arm-none-eabi-gcc -type f 2>/dev/null | head -n1)"
+          [ -n "$GCC" ] || { echo "No se encontro arm-none-eabi-gcc"; exit 1; }
+          export PATH="$(dirname "$GCC"):$PATH"
+          echo "Usando: $GCC"
+          arm-none-eabi-gcc --version | head -n1
+
+          # Genera mapas, headers, graficos (.lz/.4bpp), MIDI->.s, etc.
+          # El enlace final de la ROM no es necesario; lo importante son los assets.
+          make -j"$(sysctl -n hw.ncpu)" modern || echo "make modern termino con error (revisando assets...)"
+
+          echo "== Verificando archivos clave =="
+          ls -la include/constants/map_event_ids.h
+          ls -la data/maps/PetalburgCity/events.inc
+          ls -la graphics/pokemon/question_mark/circled/anim_front.4bpp.lz
+          ls sound/songs/midi/*.s | head -n3
+
+      - name: Generate assets for platform/mod sources (not built by make modern)
         script: |
           set -e
           J="$(sysctl -n hw.ncpu)"
 
-          # MIDI -> .s (CMake los busca con glob al configurar)
-          make -j"$J" $(ls sound/songs/midi/*.mid | sed 's/\.mid$/.s/')
-
-          # Archivos INCBIN/include que faltan, descubiertos con scaninc
+          # Archivos que los .c/.s (incluidos src/platform/** y subcarpetas) leen
+          # con INCBIN/include y que aun no existen.
           missing() {
-            for f in src/*.c gflib/*.c data/*.s; do
+            find src gflib data -type f \( -name '*.c' -o -name '*.s' \) | while read -r f; do
               tools/scaninc/scaninc -I include -I gflib -I "" "$f"
             done | sort -u | while read -r p; do
               [ -e "$p" ] || echo "$p"
@@ -109,15 +113,24 @@ workflows:
           for pass in 1 2 3 4; do
             M="$(missing)"
             [ -z "$M" ] && break
-            echo "Pasada $pass: $(echo "$M" | wc -l) archivos por generar"
-            make -j"$J" $M
+            echo "Pasada $pass: $(echo "$M" | wc -l | tr -d ' ') archivos por generar"
+            echo "$M" | head -n 40
+            # -k: sigue con los demas aunque alguno no tenga regla
+            make -k -j"$J" $M || true
           done
 
           M="$(missing)"
           if [ -n "$M" ]; then
-            echo "Siguen faltando:"; echo "$M"; exit 1
+            echo "=== Siguen faltando (sin regla en el Makefile o sin fuente) ==="
+            echo "$M"
+            for p in $M; do
+              base="${p%.*}"
+              echo "--- fuentes posibles para $p:"
+              ls -la "$base".* 2>/dev/null || echo "(ninguna con ese nombre base)"
+            done
+            exit 1
           fi
-          ls -la graphics/pokemon/question_mark/circled/anim_front.4bpp.lz
+          ls -la graphics/interface/option_menu_text_custom.gbapal
 
       - name: Configure Android SDK path
         script: |
