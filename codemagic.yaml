@@ -1,38 +1,37 @@
 workflows:
   android-pokeemerald:
     name: Build Pokeemerald APK
-    instance_type: mac_mini_m2 # Runner de macOS (Apple Silicon)
+    instance_type: mac_mini_m2
     max_build_duration: 60
     environment:
       vars:
-        # Versiones requeridas por el proyecto
         NDK_VERSION: "26.3.11579264"
         CMAKE_VERSION: "3.22.1"
-        # Aseguramos que Homebrew (en Apple Silicon) esté en el PATH
         PATH: "/opt/homebrew/bin:/usr/local/bin:$PATH"
 
     scripts:
       - name: Install ARM toolchain (binutils)
         script: |
-          # Instala el ensamblador arm-none-eabi-as y herramientas relacionadas
           brew install arm-none-eabi-binutils
-          # Verifica que el binario ahora sea visible
           which arm-none-eabi-as
 
-      - name: Initialize SDL2 submodule and apply Android patch
+      - name: Initialize SDL2 submodule and pin to compatible version
         script: |
-          # Inicializa el submódulo de SDL2 y aplica el parche de ciclo de vida
+          # Inicializa el submódulo
           git submodule update --init --recursive
+
+          # Fija SDL2 a la versión release-2.28.5 (compatible con el parche)
+          git -C android/SDL2 checkout release-2.28.5
+
+          # Ahora aplica el parche de ciclo de vida de Android
           git -C android/SDL2 apply ../patches/sdl2-android-lifecycle.patch
 
       - name: Configure Android SDK path
         script: |
-          # Crea el archivo local.properties con la ruta del SDK de Codemagic
           echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
 
       - name: Build APK with project's Gradle wrapper
         script: |
-          # Ejecuta la compilación usando el wrapper incluido en el proyecto
           ./android/SDL2/android-project/gradlew -p android :app:assembleDebug
 
     artifacts:
