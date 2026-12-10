@@ -24,7 +24,7 @@ workflows:
 
           # CRÍTICO: los submódulos NO traen tags por defecto.
           # Sin esto, 'release-2.28.5' no existe y el checkout falla.
-          git -C android/SDL2 fetch --tags --all origin
+          git -C android/SDL2 fetch --tags origin
 
           # Diagnóstico: ver qué tags/branches hay disponibles en el log
           echo "== Tags disponibles =="
