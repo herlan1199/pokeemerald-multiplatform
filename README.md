@@ -1,159 +1,159 @@
 # pokeemerald-multiplatform
 
-Based on the existing pokeemerald PC/SDL port work by Kurausukun, NT_x86, Normmatt, camthesaxman and other contributors. This fork focuses on multiplatform support, Android, ROM-hack importing, and experimental 2.5D rendering.
+Basado en el trabajo existente del port de pokeemerald para PC/SDL de Kurausukun, NT_x86, Normmatt, camthesaxman y otros colaboradores. Este fork se centra en el soporte multiplataforma, Android, la importación de ROM hacks y un renderizado 2.5D experimental.
 
-The project runs the decompiled game code directly. It is not a bundled GBA emulator and does not include a commercial ROM.
+El proyecto ejecuta directamente el código decompilado del juego. No es un emulador de GBA integrado y no incluye ninguna ROM comercial.
 
-## Platform Status
+## Estado de las plataformas
 
-| Platform | Status | Output |
+| Plataforma | Estado | Salida |
 | --- | --- | --- |
-| Windows | Working through the SDL2 backend | `pokeemerald.exe` |
-| Linux | Working native 32-bit SDL2 build | `pokeemerald` |
-| Android | Working experimental ARMv7 SDL2 build | `android/app/build/outputs/apk/debug/app-debug.apk` |
-| GBA ROM | Upstream target | `pokeemerald.gba` |
+| Windows | Funciona mediante el backend SDL2 | `pokeemerald.exe` |
+| Linux | Compilación nativa de 32 bits con SDL2 funcionando | `pokeemerald` |
+| Android | Compilación experimental ARMv7 con SDL2 funcionando | `android/app/build/outputs/apk/debug/app-debug.apk` |
+| ROM de GBA | Objetivo del proyecto original (upstream) | `pokeemerald.gba` |
 
-## Port Changes
+## Cambios del port
 
-- Repaired the portable MP2K/M4A music player and sound mixer build.
-- Added SDL2 float audio output at 42060 Hz.
-- Sanitized invalid floating-point samples independently in the M4A and CGB audio paths, eliminating loud buzzing without discarding valid audio.
-- Added output headroom and clipping protection.
-- Fixed structure and pointer conversions required by the portable audio engine.
-- Fixed portable BIOS, DMA, flash-save, trainer-card, and sound-related compilation errors.
-- Added working save-file access through `pokeemerald.sav`.
-- Added a Wine launcher for the Windows build.
-- Added native 32-bit Linux compilation and SDL2 linkage.
-- Added aspect-ratio-preserving 3:2 rendering with independently scaled background artwork and a transparent frame.
-- Added persistent display settings with automatic support for additional numbered background images.
-- Added an experimental Android SDL2/Gradle project and an ARMv7 cross-compilation pipeline.
-- Added Android rendering, frame pacing, audio output, writable save storage, and lifecycle handling.
-- Added an Android-native labeled multitouch overlay and SDL game-controller input.
-- Added launcher icons on Android and an embedded multi-resolution icon on Windows.
-- Added an experimental 2.5D voxel renderer engine for Pokémon maps (`--voxel`).
+- Se reparó la compilación del reproductor de música MP2K/M4A portable y del mezclador de sonido.
+- Se añadió salida de audio SDL2 en coma flotante a 42060 Hz.
+- Se sanearon de forma independiente las muestras de coma flotante inválidas en las rutas de audio M4A y CGB, eliminando el zumbido fuerte sin descartar audio válido.
+- Se añadió margen de salida (headroom) y protección contra recorte (clipping).
+- Se corrigieron conversiones de estructuras y punteros que requiere el motor de audio portable.
+- Se corrigieron errores de compilación relacionados con BIOS, DMA, guardado en flash, tarjeta de entrenador y sonido en la versión portable.
+- Se añadió acceso funcional al guardado mediante `pokeemerald.sav`.
+- Se añadió un lanzador con Wine para la compilación de Windows.
+- Se añadió compilación nativa de 32 bits en Linux y enlazado con SDL2.
+- Se añadió renderizado 3:2 que conserva la relación de aspecto, con ilustraciones de fondo escaladas de forma independiente y un marco transparente.
+- Se añadieron ajustes de pantalla persistentes con soporte automático para imágenes de fondo numeradas adicionales.
+- Se añadió un proyecto experimental de Android con SDL2/Gradle y una cadena de compilación cruzada para ARMv7.
+- Se añadieron renderizado, control de fotogramas (frame pacing), salida de audio, almacenamiento de guardado con escritura y manejo del ciclo de vida en Android.
+- Se añadió una superposición multitáctil con etiquetas nativa de Android y entrada con mando mediante SDL game controller.
+- Se añadieron iconos de lanzador en Android y un icono multirresolución incrustado en Windows.
+- Se añadió un motor de renderizado voxel 2.5D experimental para los mapas de Pokémon (`--voxel`).
 
-## Controls
+## Controles
 
-| GBA control | Keyboard |
+| Control de GBA | Teclado |
 | --- | --- |
 | A | `Z` |
 | B | `X` |
 | Start | `Enter` |
-| Select | `Backslash` |
+| Select | `Backslash` (barra invertida) |
 | L | `A` |
 | R | `S` |
-| D-pad | Arrow keys |
-| Fast-forward | `Space` |
-| Pause | `Ctrl+P` |
-| Soft reset | `Ctrl+R` |
+| Cruceta | Teclas de flecha |
+| Avance rápido | `Space` (barra espaciadora) |
+| Pausa | `Ctrl+P` |
+| Reinicio suave | `Ctrl+R` |
 
-Windows XInput controllers are supported by the SDL2 backend. Android supports SDL-compatible gamepads, including D-pad and left analog-stick movement. Native Linux currently uses keyboard input.
+Los mandos XInput de Windows son compatibles con el backend SDL2. Android admite mandos compatibles con SDL, incluido el movimiento con la cruceta y el stick analógico izquierdo. Linux nativo usa por ahora únicamente el teclado.
 
-## Windows Build
+## Compilación para Windows
 
-The Windows target uses the 32-bit MinGW toolchain, SDL2, and ImageMagick. ImageMagick converts the PNG border assets to alpha-preserving BMP files supported by the Windows SDL2 build:
+El objetivo de Windows usa la cadena de herramientas MinGW de 32 bits, SDL2 e ImageMagick. ImageMagick convierte los recursos PNG del marco a archivos BMP con canal alfa, compatibles con la versión de SDL2 para Windows:
 
 ```sh
 make -f Makefile_pc -j4
 ```
 
-Place `SDL2.dll` beside `pokeemerald.exe`. On Linux, the Windows build can be launched through Wine with:
+Coloca `SDL2.dll` junto a `pokeemerald.exe`. En Linux, la compilación de Windows se puede ejecutar con Wine mediante:
 
 ```sh
 ./launch.sh
 ```
 
-## Linux Build
+## Compilación para Linux
 
-The game data contains 32-bit pointers, so the native Linux target must currently be built as a 32-bit executable. Install a multilib C toolchain plus 32-bit SDL2 and SDL2_image development files, then run:
+Los datos del juego contienen punteros de 32 bits, por lo que el objetivo nativo de Linux debe compilarse, por ahora, como un ejecutable de 32 bits. Instala una cadena de herramientas de C con multilib más los paquetes de desarrollo de SDL2 y SDL2_image de 32 bits, y luego ejecuta:
 
 ```sh
 make -f Makefile_pc linux -j4
 ./pokeemerald
 ```
 
-Linux objects are kept separately under `build/linux`, so they do not interfere with the Windows build.
+Los objetos de Linux se guardan por separado en `build/linux`, así que no interfieren con la compilación de Windows.
 
-The resulting executable is `pokeemerald` in the repository root.
+El ejecutable resultante es `pokeemerald`, en la raíz del repositorio.
 
-## Display Settings
+## Ajustes de pantalla
 
-The in-game Options menu includes a `DISPLAY` page. Settings apply immediately and are written to `pokeemerald.cfg`; Android stores the same config in the app's private storage.
+El menú de Opciones del juego incluye una página `DISPLAY`. Los ajustes se aplican de inmediato y se guardan en `pokeemerald.cfg`; Android guarda la misma configuración en el almacenamiento privado de la app.
 
-Desktop builds support fullscreen, window size, integer scaling, VSync, border frame visibility, background selection, and volume. Android supports border frame visibility, background selection, and volume.
+Las compilaciones de escritorio admiten pantalla completa, tamaño de ventana, escalado entero, VSync, visibilidad del marco, selección de fondo y volumen. Android admite visibilidad del marco, selección de fondo y volumen.
 
-## Border Artwork
+## Arte del marco
 
-Windows, Linux, and Android use the same border assets from the repository root:
+Windows, Linux y Android usan los mismos recursos de marco desde la raíz del repositorio:
 
-- `Border.png` is the transparent frame fitted around the centered 3:2 gameplay viewport.
-- `BG.png` is the default background and scales independently to fill the complete output.
-- `BG1.png`, `BG2.png`, and subsequent sequentially numbered files add selectable backgrounds after the default `BG` entry.
+- `Border.png` es el marco transparente que rodea la zona de juego 3:2 centrada.
+- `BG.png` es el fondo predeterminado y se escala de forma independiente para llenar toda la salida.
+- `BG1.png`, `BG2.png` y los siguientes archivos numerados de forma secuencial añaden fondos seleccionables después de la entrada `BG` predeterminada.
 
-The background selector order is `BG`, `BG 1`, `BG 2`, and so on, followed by `OFF` for a plain black background. Numbered files must be contiguous; for example, `BG2.png` is only detected when `BG1.png` is also present.
+El orden del selector de fondos es `BG`, `BG 1`, `BG 2`, y así sucesivamente, seguido de `OFF` para un fondo negro liso. Los archivos numerados deben ser contiguos; por ejemplo, `BG2.png` solo se detecta si `BG1.png` también está presente.
 
-Backgrounds and the frame should use a 1280x720 canvas. Keep the frame opening centered at the same location and dimensions as `Border.png` so it remains aligned at different output aspect ratios.
+Los fondos y el marco deben usar un lienzo de 1280x720. Mantén la abertura del marco centrada en la misma posición y con las mismas dimensiones que `Border.png` para que quede alineada con distintas relaciones de aspecto de salida.
 
-## Saving
+## Guardado
 
-Save data is read from and written to:
+Los datos de guardado se leen y se escriben en:
 
 ```text
 pokeemerald.sav
 ```
 
-Keep this file if you clean or move the build.
+Conserva este archivo si limpias o mueves la compilación.
 
-## Voxel Engine (Experimental)
+## Motor voxel (experimental)
 
-This repository includes an experimental 2.5D voxel renderer. Instead of drawing flat 2D tilemaps, the engine extrapolates Pokémon map collision and metadata into a 3D environment with seamless map connections, structure grouping, and dynamic camera cutaways.
+Este repositorio incluye un renderizador voxel 2.5D experimental. En lugar de dibujar mapas de tiles 2D planos, el motor extrapola la colisión y los metadatos de los mapas de Pokémon a un entorno 3D con conexiones fluidas entre mapas, agrupación de estructuras y cortes dinámicos de cámara.
 
-To run the game in voxel mode on Linux, pass the `--voxel` flag:
+Para ejecutar el juego en modo voxel en Linux, pasa la opción `--voxel`:
 
 ```sh
 ./pokeemerald --voxel
 ```
 
-To enable a free-roaming 3D First-Person camera instead of the fixed isometric follow-camera, press `F7` in-game while in voxel mode. Use `W`/`A`/`S`/`D` to move and `Space`/`Shift` to ascend/descend.
+Para activar una cámara 3D libre en primera persona en lugar de la cámara isométrica fija que sigue al jugador, pulsa `F7` en el juego mientras estés en modo voxel. Usa `W`/`A`/`S`/`D` para moverte y `Space`/`Shift` para subir/bajar.
 
-## Android Build
+## Compilación para Android
 
-The Android project targets API 36 and `armeabi-v7a`. The 32-bit ABI is required by the game's current pointer layout. Android SDK 36, NDK `26.3.11579264`, CMake 3.22.1, and a compatible JDK are required.
+El proyecto de Android apunta a la API 36 y a `armeabi-v7a`. La ABI de 32 bits es necesaria por la disposición actual de punteros del juego. Se requieren Android SDK 36, NDK `26.3.11579264`, CMake 3.22.1 y un JDK compatible.
 
-Initialize SDL2 and apply the Android lifecycle patch once after cloning:
+Inicializa SDL2 y aplica el parche del ciclo de vida de Android una sola vez después de clonar:
 
 ```sh
 git submodule update --init --recursive
 git -C android/SDL2 apply ../patches/sdl2-android-lifecycle.patch
 ```
 
-Set `JAVA_HOME` and `ANDROID_HOME`, then build with SDL2's Gradle wrapper:
+Configura `JAVA_HOME` y `ANDROID_HOME`, y luego compila con el wrapper de Gradle de SDL2:
 
 ```sh
 android/SDL2/android-project/gradlew -p android :app:assembleDebug
 ```
 
-Install the debug APK on a connected device with:
+Instala el APK de depuración en un dispositivo conectado con:
 
 ```sh
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Android saves are stored in the app's writable private storage. Windows and Linux continue to use `pokeemerald.sav` in the working directory.
+Los guardados de Android se almacenan en el almacenamiento privado con escritura de la app. Windows y Linux siguen usando `pokeemerald.sav` en el directorio de trabajo.
 
-Android includes a labeled multitouch overlay for the D-pad, A, B, Start, Select, L, and R.
+Android incluye una superposición multitáctil con etiquetas para la cruceta, A, B, Start, Select, L y R.
 
-## Upstream Project
+## Proyecto original (upstream)
 
-This repository is based on the Pokémon Emerald decompilation. The upstream project builds the following ROM:
+Este repositorio se basa en la decompilación de Pokémon Emerald. El proyecto original compila la siguiente ROM:
 
 - `pokeemerald.gba`
 - SHA-1: `f3ae088181bf583e55daf962a92bb46f4f1d07b7`
 
-See [INSTALL.md](INSTALL.md) for the original decompilation setup and [pret.github.io](https://pret.github.io/) for other pret projects.
+Consulta [INSTALL.md](INSTALL.md) para la configuración original de la decompilación y [pret.github.io](https://pret.github.io/) para otros proyectos de pret.
 
-## Legal
+## Aviso legal
 
-Pokémon and Pokémon Emerald are trademarks of Nintendo, Creatures Inc., and GAME FREAK inc. This is an unofficial fan project and is not affiliated with or endorsed by those companies.
+Pokémon y Pokémon Emerald son marcas registradas de Nintendo, Creatures Inc. y GAME FREAK inc. Este es un proyecto no oficial hecho por fans y no está afiliado ni respaldado por esas empresas.
 
-The scoped license in [LICENSE](LICENSE) applies only to original multiplatform-port modifications contributed through this fork. It does not relicense upstream code, third-party components, or copyrighted game assets.
+La licencia acotada en [LICENSE](LICENSE) se aplica únicamente a las modificaciones originales del port multiplataforma aportadas a través de este fork. No relicencia el código original (upstream), los componentes de terceros ni los recursos del juego protegidos por derechos de autor.
