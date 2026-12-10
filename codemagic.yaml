@@ -30,7 +30,6 @@ workflows:
         script: |
           set -e
           git -C android/SDL2 checkout -f release-2.28.5
-
           echo "== HEAD actual de SDL2 =="
           git -C android/SDL2 log -1 --oneline
           git -C android/SDL2 describe --tags --always
@@ -45,11 +44,9 @@ workflows:
             src/render/SDL_render.c src/video/android/SDL_androidwindow.c \
             || echo "Sin referencias previas"
 
-          # 1) Intenta eliminar el bloque #if...#endif completo (slurp mode, tolera CRLF)
           perl -0777 -pi -e 's/#if defined\(__ANDROID__\)\s*\r?\n\s*Android_ActivityMutex_Lock_Running\(\);\s*\r?\n#endif\s*\r?\n//g' \
             src/render/SDL_render.c
 
-          # 2) Por si quedó alguna llamada suelta (sin wrapper), elimina esas líneas
           perl -ni -e 'print unless /^\s*Android_ActivityMutex_Lock_Running\(\);\s*$/' \
             src/render/SDL_render.c
           perl -ni -e 'print unless /^\s*Android_ActivityMutex_Lock_Running\(\);\s*$/' \
@@ -58,22 +55,29 @@ workflows:
           echo "== Después =="
           if grep -q "Android_ActivityMutex_Lock_Running" \
                src/render/SDL_render.c src/video/android/SDL_androidwindow.c; then
-            echo "⚠️  Aún quedan referencias:"
+            echo "⚠️  Aún quedan referencias"
             grep -n "Android_ActivityMutex_Lock_Running" \
               src/render/SDL_render.c src/video/android/SDL_androidwindow.c
           else
             echo "✅ No quedan llamadas a Android_ActivityMutex_Lock_Running"
           fi
 
-      - name: Build host tools (preproc, etc.)
+      - name: Build host tools (preproc, mapjson, etc.)
         script: |
           set -e
-          echo "== Compilando herramientas del proyecto (preproc, gbagfx, etc.) =="
+          echo "== Compilando herramientas del proyecto =="
           make tools
           echo "== Verificando binarios generados =="
           ls -la tools/preproc/preproc
+          ls -la tools/mapjson/mapjson 2>/dev/null || true
           ls -la tools/gbagfx/gbagfx 2>/dev/null || true
-          ls -la tools/ramscrgen/ramscrgen 2>/dev/null || true
+
+      - name: Generate pokeemerald headers (map_groups.h, etc.)
+        script: |
+          set -e
+          echo "== Generando include/constants/map_groups.h =="
+          make -j"$(sysctl -n hw.ncpu)" include/constants/map_groups.h
+          ls -la include/constants/map_groups.h
 
       - name: Configure Android SDK path
         script: |
