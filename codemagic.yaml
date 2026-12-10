@@ -18,82 +18,43 @@ workflows:
       - name: Init submodules and fetch SDL2 tags
         script: |
           set -e
-
-          # Inicializa el submódulo
           git submodule update --init --recursive
-
-          # CRÍTICO: los submódulos NO traen tags por defecto.
           git -C android/SDL2 fetch --tags origin
+          echo "== Tags disponibles (release-2.28*) =="
+          git -C android/SDL2 tag -l 'release-2.28*' || true
 
-          # Diagnóstico: ver qué tags están disponibles
-          echo "== Tags disponibles (release-2.*) =="
-          git -C android/SDL2 tag -l 'release-2.*' | tail -n 20 || true
-          echo "== Remotes =="
-          git -C android/SDL2 remote -v
-
-      - name: Checkout SDL2 release-2.24.0
+      - name: Checkout SDL2 release-2.28.5
         script: |
           set -e
-
-          # Versión compatible con el parche sdl2-android-lifecycle.patch
-          git -C android/SDL2 checkout -f release-2.24.0
-
+          git -C android/SDL2 checkout -f release-2.28.5
           echo "== HEAD actual de SDL2 =="
           git -C android/SDL2 log -1 --oneline
-          git -C android/SDL2 describe --tags --always
 
-      - name: Locate patch file
-        script: |
-          # Sin 'set -e' para que el diagnóstico SIEMPRE imprima
-          echo "== ¿Existe patches/ en la raíz? =="
-          ls -la patches/ 2>/dev/null || echo "NO existe patches/ en la raíz"
-          echo "== ¿Existe android/patches/? =="
-          ls -la android/patches/ 2>/dev/null || echo "NO existe android/patches/"
-          echo "== Buscando cualquier *.patch en el repo =="
-          find . -name "*.patch" -not -path "*/SDL2/*" 2>/dev/null || true
-          echo "== ¿El archivo está commiteado en Git? =="
-          git ls-files | grep -i "\.patch$" || echo "NINGÚN .patch está en el índice de Git"
-
-      - name: Apply Android lifecycle patch
+      - name: Remove problematic Android mutex calls (replaces patch)
         script: |
           set -e
+          cd android/SDL2
 
-          # Auto-detección: busca el .patch en el clon
-          PATCH_FILE=""
-          for candidate in \
-            "$(pwd)/android/patches/sdl2-android-lifecycle.patch" \
-            "$(pwd)/patches/sdl2-android-lifecycle.patch" \
-            "$(pwd)/android/SDL2/patches/sdl2-android-lifecycle.patch"
-          do
-            if [ -f "$candidate" ]; then
-              PATCH_FILE="$candidate"
-              break
-            fi
-          done
+          echo "== Antes =="
+          grep -n "Android_ActivityMutex_Lock_Running" src/render/SDL_render.c src/video/android/SDL_androidwindow.c || echo "No se encontraron llamadas (puede que ya no existan)"
 
-          if [ -z "$PATCH_FILE" ]; then
-            PATCH_FILE="$(find . -name '*.patch' -not -path '*/SDL2/*' 2>/dev/null | head -n 1)"
+          # Elimina los bloques condicionales de Android en SDL_render.c
+          # Esto borra la línea 'Android_ActivityMutex_Lock_Running();' y su 'endif' asociado
+          sed -i '/#if defined(__ANDROID__)/{
+            N
+            /Android_ActivityMutex_Lock_Running/d
+          }' src/render/SDL_render.c
+
+          # Elimina la llamada directa en SDL_androidwindow.c
+          sed -i '/Android_ActivityMutex_Lock_Running();/d' src/video/android/SDL_androidwindow.c
+
+          echo "== Después =="
+          if grep -q "Android_ActivityMutex_Lock_Running" src/render/SDL_render.c src/video/android/SDL_androidwindow.c; then
+            echo "⚠️  Aún quedan referencias, revisar manualmente"
+            grep -n "Android_ActivityMutex_Lock_Running" src/render/SDL_render.c src/video/android/SDL_androidwindow.c
+          else
+            echo "✅ No quedan llamadas a Android_ActivityMutex_Lock_Running"
           fi
-
-          if [ -z "$PATCH_FILE" ] || [ ! -f "$PATCH_FILE" ]; then
-            echo "❌ No se encontró ningún archivo .patch en el repositorio."
-            echo "   Verifica que lo hayas commiteado y pusheado a GitHub."
-            exit 1
-          fi
-
-          echo "✅ Usando patch: $PATCH_FILE"
-          ls -la "$PATCH_FILE"
-
-          # Chequeo previo (no rompe el pipeline)
-          echo "== Dry-run del patch =="
-          git -C android/SDL2 apply --check --verbose "$PATCH_FILE" || true
-
-          # Aplicación real con tolerancia a conflictos
-          echo "== Aplicando patch =="
-          git -C android/SDL2 apply --3way --ignore-whitespace --verbose "$PATCH_FILE"
-
-          echo "== Estado tras aplicar =="
-          git -C android/SDL2 status --short
 
       - name: Configure Android SDK path
         script: |
