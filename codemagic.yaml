@@ -20,15 +20,20 @@ workflows:
           set -e
           git submodule update --init --recursive
           git -C android/SDL2 fetch --tags origin
+
           echo "== Tags disponibles (release-2.28*) =="
           git -C android/SDL2 tag -l 'release-2.28*' || true
+          echo "== Remotes =="
+          git -C android/SDL2 remote -v
 
       - name: Checkout SDL2 release-2.28.5
         script: |
           set -e
           git -C android/SDL2 checkout -f release-2.28.5
+
           echo "== HEAD actual de SDL2 =="
           git -C android/SDL2 log -1 --oneline
+          git -C android/SDL2 describe --tags --always
 
       - name: Remove problematic Android mutex calls (replaces patch)
         script: |
@@ -36,22 +41,26 @@ workflows:
           cd android/SDL2
 
           echo "== Antes =="
-          grep -n "Android_ActivityMutex_Lock_Running" src/render/SDL_render.c src/video/android/SDL_androidwindow.c || echo "No se encontraron llamadas (puede que ya no existan)"
+          grep -n "Android_ActivityMutex_Lock_Running" \
+            src/render/SDL_render.c src/video/android/SDL_androidwindow.c \
+            || echo "Sin referencias previas"
 
-          # Elimina los bloques condicionales de Android en SDL_render.c
-          # Esto borra la línea 'Android_ActivityMutex_Lock_Running();' y su 'endif' asociado
-          sed -i '/#if defined(__ANDROID__)/{
-            N
-            /Android_ActivityMutex_Lock_Running/d
-          }' src/render/SDL_render.c
+          # 1) Intenta eliminar el bloque #if...#endif completo (slurp mode, tolera CRLF)
+          perl -0777 -pi -e 's/#if defined\(__ANDROID__\)\s*\r?\n\s*Android_ActivityMutex_Lock_Running\(\);\s*\r?\n#endif\s*\r?\n//g' \
+            src/render/SDL_render.c
 
-          # Elimina la llamada directa en SDL_androidwindow.c
-          sed -i '/Android_ActivityMutex_Lock_Running();/d' src/video/android/SDL_androidwindow.c
+          # 2) Por si quedó alguna llamada suelta (sin wrapper), elimina esas líneas
+          perl -ni -e 'print unless /^\s*Android_ActivityMutex_Lock_Running\(\);\s*$/' \
+            src/render/SDL_render.c
+          perl -ni -e 'print unless /^\s*Android_ActivityMutex_Lock_Running\(\);\s*$/' \
+            src/video/android/SDL_androidwindow.c
 
           echo "== Después =="
-          if grep -q "Android_ActivityMutex_Lock_Running" src/render/SDL_render.c src/video/android/SDL_androidwindow.c; then
-            echo "⚠️  Aún quedan referencias, revisar manualmente"
-            grep -n "Android_ActivityMutex_Lock_Running" src/render/SDL_render.c src/video/android/SDL_androidwindow.c
+          if grep -q "Android_ActivityMutex_Lock_Running" \
+               src/render/SDL_render.c src/video/android/SDL_androidwindow.c; then
+            echo "⚠️  Aún quedan referencias:"
+            grep -n "Android_ActivityMutex_Lock_Running" \
+              src/render/SDL_render.c src/video/android/SDL_androidwindow.c
           else
             echo "✅ No quedan llamadas a Android_ActivityMutex_Lock_Running"
           fi
