@@ -72,12 +72,21 @@ workflows:
           ls -la tools/mapjson/mapjson 2>/dev/null || true
           ls -la tools/gbagfx/gbagfx 2>/dev/null || true
 
-      - name: Generate pokeemerald headers (map_groups.h, etc.)
+      - name: Generate pokeemerald headers and map data
         script: |
           set -e
-          echo "== Generando include/constants/map_groups.h =="
-          make -j"$(sysctl -n hw.ncpu)" include/constants/map_groups.h
-          ls -la include/constants/map_groups.h
+          if make -n generated >/dev/null 2>&1; then
+            make -j"$(sysctl -n hw.ncpu)" generated
+          else
+            make -j"$(sysctl -n hw.ncpu)" \
+              include/constants/map_groups.h \
+              include/constants/map_event_ids.h \
+              data/maps/PetalburgCity/events.inc \
+              data/maps/PetalburgCity/header.inc
+          fi
+          echo "== Verificando =="
+          ls -la include/constants/map_event_ids.h
+          ls data/maps/PetalburgCity/
 
       - name: Configure Android SDK path
         script: |
