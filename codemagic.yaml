@@ -1,0 +1,27 @@
+workflows:
+  android-pokeemerald:
+    name: Build Pokeemerald APK
+    instance_type: mac_mini_m2 # O el tipo de instancia que prefieras
+    max_build_duration: 60
+    environment:
+      vars:
+        NDK_VERSION: "26.3.11579264"
+        CMAKE_VERSION: "3.22.1"
+      # Si necesitas firma para release, configura las credenciales aquí
+    scripts:
+      - name: Install specific Android NDK and CMake
+        script: |
+          echo "Installing NDK ${NDK_VERSION} and CMake ${CMAKE_VERSION}"
+          sdkmanager --install "ndk;${NDK_VERSION}" "cmake;${CMAKE_VERSION}"
+          # Asegura que el NDK correcto esté enlazado (opcional, pero ayuda)
+          ln -sfn $ANDROID_SDK_ROOT/ndk/${NDK_VERSION} $ANDROID_SDK_ROOT/ndk-bundle
+      - name: Build APK with project's Gradle wrapper
+        script: |
+          # Limpia cualquier configuración previa de NDK en local.properties
+          # y establece la ruta del SDK
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
+          
+          # Ejecuta el build usando el wrapper del proyecto
+          ./android/SDL2/android-project/gradlew -p android :app:assembleDebug
+    artifacts:
+      - android/app/build/outputs/apk/debug/app-debug.apk
