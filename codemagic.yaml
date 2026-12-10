@@ -25,16 +25,18 @@ workflows:
           # CRÍTICO: los submódulos NO traen tags por defecto.
           git -C android/SDL2 fetch --tags origin
 
-          echo "== Tags disponibles =="
-          git -C android/SDL2 tag -l 'release-2.28*' || true
+          # Diagnóstico: ver qué tags están disponibles
+          echo "== Tags disponibles (release-2.*) =="
+          git -C android/SDL2 tag -l 'release-2.*' | tail -n 20 || true
           echo "== Remotes =="
           git -C android/SDL2 remote -v
 
-      - name: Checkout SDL2 release-2.28.5
+      - name: Checkout SDL2 release-2.24.0
         script: |
           set -e
 
-          git -C android/SDL2 checkout -f release-2.28.5
+          # Versión compatible con el parche sdl2-android-lifecycle.patch
+          git -C android/SDL2 checkout -f release-2.24.0
 
           echo "== HEAD actual de SDL2 =="
           git -C android/SDL2 log -1 --oneline
@@ -42,7 +44,7 @@ workflows:
 
       - name: Locate patch file
         script: |
-          # No usamos 'set -e' aquí para que el diagnóstico SIEMPRE imprima
+          # Sin 'set -e' para que el diagnóstico SIEMPRE imprima
           echo "== ¿Existe patches/ en la raíz? =="
           ls -la patches/ 2>/dev/null || echo "NO existe patches/ en la raíz"
           echo "== ¿Existe android/patches/? =="
@@ -56,11 +58,11 @@ workflows:
         script: |
           set -e
 
-          # Auto-detección: busca el .patch en el clon, en este orden de preferencia
+          # Auto-detección: busca el .patch en el clon
           PATCH_FILE=""
           for candidate in \
-            "$(pwd)/patches/sdl2-android-lifecycle.patch" \
             "$(pwd)/android/patches/sdl2-android-lifecycle.patch" \
+            "$(pwd)/patches/sdl2-android-lifecycle.patch" \
             "$(pwd)/android/SDL2/patches/sdl2-android-lifecycle.patch"
           do
             if [ -f "$candidate" ]; then
@@ -69,7 +71,6 @@ workflows:
             fi
           done
 
-          # Fallback: cualquier *.patch que exista (fuera del propio SDL2)
           if [ -z "$PATCH_FILE" ]; then
             PATCH_FILE="$(find . -name '*.patch' -not -path '*/SDL2/*' 2>/dev/null | head -n 1)"
           fi
