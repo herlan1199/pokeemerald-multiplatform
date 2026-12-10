@@ -1,27 +1,39 @@
 workflows:
   android-pokeemerald:
     name: Build Pokeemerald APK
-    instance_type: mac_mini_m2 # O el tipo de instancia que prefieras
+    instance_type: mac_mini_m2 # Runner de macOS (Apple Silicon)
     max_build_duration: 60
     environment:
       vars:
+        # Versiones requeridas por el proyecto
         NDK_VERSION: "26.3.11579264"
         CMAKE_VERSION: "3.22.1"
-      # Si necesitas firma para release, configura las credenciales aquí
+        # Aseguramos que Homebrew (en Apple Silicon) esté en el PATH
+        PATH: "/opt/homebrew/bin:/usr/local/bin:$PATH"
+
     scripts:
-      - name: Install specific Android NDK and CMake
+      - name: Install ARM toolchain (binutils)
         script: |
-          echo "Installing NDK ${NDK_VERSION} and CMake ${CMAKE_VERSION}"
-          sdkmanager --install "ndk;${NDK_VERSION}" "cmake;${CMAKE_VERSION}"
-          # Asegura que el NDK correcto esté enlazado (opcional, pero ayuda)
-          ln -sfn $ANDROID_SDK_ROOT/ndk/${NDK_VERSION} $ANDROID_SDK_ROOT/ndk-bundle
+          # Instala el ensamblador arm-none-eabi-as y herramientas relacionadas
+          brew install arm-none-eabi-binutils
+          # Verifica que el binario ahora sea visible
+          which arm-none-eabi-as
+
+      - name: Initialize SDL2 submodule and apply Android patch
+        script: |
+          # Inicializa el submódulo de SDL2 y aplica el parche de ciclo de vida
+          git submodule update --init --recursive
+          git -C android/SDL2 apply ../patches/sdl2-android-lifecycle.patch
+
+      - name: Configure Android SDK path
+        script: |
+          # Crea el archivo local.properties con la ruta del SDK de Codemagic
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
+
       - name: Build APK with project's Gradle wrapper
         script: |
-          # Limpia cualquier configuración previa de NDK en local.properties
-          # y establece la ruta del SDK
-          echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
-          
-          # Ejecuta el build usando el wrapper del proyecto
+          # Ejecuta la compilación usando el wrapper incluido en el proyecto
           ./android/SDL2/android-project/gradlew -p android :app:assembleDebug
+
     artifacts:
       - android/app/build/outputs/apk/debug/app-debug.apk
