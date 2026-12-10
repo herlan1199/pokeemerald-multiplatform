@@ -71,6 +71,7 @@ workflows:
           ls -la tools/preproc/preproc
           ls -la tools/mapjson/mapjson 2>/dev/null || true
           ls -la tools/gbagfx/gbagfx 2>/dev/null || true
+          ls -la tools/scaninc/scaninc 2>/dev/null || true
 
       - name: Generate pokeemerald headers and map data
         script: |
@@ -87,6 +88,36 @@ workflows:
           echo "== Verificando =="
           ls -la include/constants/map_event_ids.h
           ls data/maps/PetalburgCity/
+
+      - name: Generate graphics, sound and other assets
+        script: |
+          set -e
+          J="$(sysctl -n hw.ncpu)"
+
+          # MIDI -> .s (CMake los busca con glob al configurar)
+          make -j"$J" $(ls sound/songs/midi/*.mid | sed 's/\.mid$/.s/')
+
+          # Archivos INCBIN/include que faltan, descubiertos con scaninc
+          missing() {
+            for f in src/*.c gflib/*.c data/*.s; do
+              tools/scaninc/scaninc -I include -I gflib -I "" "$f"
+            done | sort -u | while read -r p; do
+              [ -e "$p" ] || echo "$p"
+            done
+          }
+
+          for pass in 1 2 3 4; do
+            M="$(missing)"
+            [ -z "$M" ] && break
+            echo "Pasada $pass: $(echo "$M" | wc -l) archivos por generar"
+            make -j"$J" $M
+          done
+
+          M="$(missing)"
+          if [ -n "$M" ]; then
+            echo "Siguen faltando:"; echo "$M"; exit 1
+          fi
+          ls -la graphics/pokemon/question_mark/circled/anim_front.4bpp.lz
 
       - name: Configure Android SDK path
         script: |
