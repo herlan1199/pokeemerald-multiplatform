@@ -65,6 +65,16 @@ workflows:
             echo "✅ No quedan llamadas a Android_ActivityMutex_Lock_Running"
           fi
 
+      - name: Build host tools (preproc, etc.)
+        script: |
+          set -e
+          echo "== Compilando herramientas del proyecto (preproc, gbagfx, etc.) =="
+          make tools
+          echo "== Verificando binarios generados =="
+          ls -la tools/preproc/preproc
+          ls -la tools/gbagfx/gbagfx 2>/dev/null || true
+          ls -la tools/ramscrgen/ramscrgen 2>/dev/null || true
+
       - name: Configure Android SDK path
         script: |
           echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
